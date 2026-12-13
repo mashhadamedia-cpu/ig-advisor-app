@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0f766e" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="مستشار النشر" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
+  <link rel="stylesheet" href="styles.css" />
+  <title>مستشار النشر</title>
+</head>
+<body>
+  <header class="topbar">
+    <h1>مستشار النشر</h1>
+    <span id="status" class="status"></span>
+  </header>
+
+  <div id="busy" class="busy" hidden></div>
+  <div id="alert-banner" class="banner" hidden></div>
+  <div id="toast" class="toast" hidden></div>
+
+  <main>
+    <section id="view-home" class="view" hidden>
+      <div id="home-body"></div>
+      <button id="btn-refresh" class="btn primary block">تحديث البيانات</button>
+    </section>
+
+    <section id="view-weak" class="view" hidden>
+      <div id="weak-body"></div>
+    </section>
+
+    <section id="view-settings" class="view" hidden>
+      <section class="card">
+        <h2>الحساب</h2>
+        <p class="muted">أدخل معرّف حساب Instagram المهني ورمز الوصول. يُحفظ الرمز على هذا الهاتف فقط.</p>
+        <label>معرّف الحساب المهني
+          <input id="in-user" inputmode="numeric" autocomplete="off" />
+        </label>
+        <label>رمز الوصول
+          <input id="in-token" type="password" autocomplete="off" />
+        </label>
+        <label>المنطقة الزمنية
+          <input id="in-tz" list="tz-list" value="Asia/Damascus" autocomplete="off" />
+        </label>
+        <datalist id="tz-list">
+          <option value="Asia/Damascus"></option>
+          <option value="Asia/Riyadh"></option>
+          <option value="Europe/Istanbul"></option>
+          <option value="Africa/Cairo"></option>
+          <option value="Asia/Dubai"></option>
+          <option value="UTC"></option>
+        </datalist>
+        <label>التنبيه قبل الوقت بالدقائق
+          <input id="in-lead" type="number" min="5" max="180" value="30" />
+        </label>
+        <button id="btn-save" class="btn primary block">حفظ وتحديث</button>
+      </section>
+
+      <section class="card">
+        <h2>أدوات</h2>
+        <button id="btn-demo" class="btn ghost block">تجربة ببيانات وهمية</button>
+        <button id="btn-notify" class="btn ghost block">تفعيل تنبيهات المتصفح</button>
+        <button id="btn-clear" class="btn danger block">مسح كل البيانات من هذا الهاتف</button>
+      </section>
+
+      <section class="card muted small">
+        <p>التطبيق يتصل بواجهة Meta مباشرة من هاتفك، ولا يوجد خادم وسيط يحفظ بياناتك.</p>
+        <p>تنبيهات المتصفح تعمل حين يكون التطبيق مفتوحًا. للتذكيرات حتى والتطبيق مغلق، استخدم زر «أضف التذكيرات إلى التقويم» في الرئيسية.</p>
+      </section>
+    </section>
+  </main>
+
+  <nav class="tabbar" aria-label="التنقل">
+    <button class="tab" data-view="home">الرئيسية</button>
+    <button class="tab" data-view="weak">الضعيفة</button>
+    <button class="tab" data-view="settings">الإعدادات</button>
+  </nav>
+
+  <script src="analysis.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
