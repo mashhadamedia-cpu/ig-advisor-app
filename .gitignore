@@ -1,2 +1,7 @@
 __pycache__/
 tests/shots/
+# مخرجات بناء APK ومفاتيح التوقيع لا تُرفع أبدًا إلى المستودع العام
+android/build/
+*.keystore
+*.jks
+*.keypass*

@@ -616,6 +616,17 @@
     if (p.text && navigator.clipboard) {
       try { await navigator.clipboard.writeText(p.text); } catch (e) { /* النسخ غير متاح */ }
     }
+    // داخل تطبيق أندرويد (WebView) تمر المشاركة عبر الجسر إلى نافذة المشاركة الأصلية
+    if (window.AndroidBridge && typeof window.AndroidBridge.shareImage === "function") {
+      const dataUrl = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = () => reject(reader.error);
+        reader.readAsDataURL(file);
+      });
+      window.AndroidBridge.shareImage(dataUrl, file.name, file.type || "image/jpeg", p.text || "");
+      return;
+    }
     if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
       toast("نُسخ النص. اختر Instagram من نافذة المشاركة");
       try { await navigator.share({ files: [file] }); } catch (e) { /* أُغلقت النافذة */ }

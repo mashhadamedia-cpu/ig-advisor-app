@@ -1,6 +1,6 @@
 // خدمة العمل (Service Worker): تخزّن ملفات التطبيق ليعمل حتى بدون إنترنت.
 // عند تعديل الملفات، غيّر اسم الكاش (CACHE) ليحصل الهاتف على النسخة الجديدة.
-const CACHE = "igadv-v3";
+const CACHE = "igadv-v4";
 const ASSETS = [
   "./",
   "index.html",

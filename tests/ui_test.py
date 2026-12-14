@@ -172,6 +172,18 @@ def main():
             check(page.inner_text("#queue-body .badge") == "جاهز للنشر", "بعد الموافقة يصبح جاهزًا للنشر")
             check("حان موعد نشر" in page.inner_text("#alert-banner"), "يظهر تنبيه الموعد")
             check(page.locator("button:has-text('شارك الصورة والنص')").count() == 1, "زر المشاركة يظهر للمنشور الجاهز")
+            # جسر أندرويد: نحاكيه في المتصفح ونتحقق من وصول الصورة والنص إليه
+            page.evaluate("""() => {
+              window.__shared = null;
+              window.AndroidBridge = {
+                shareImage: (d, n, t, x) => { window.__shared = { n, t, x, ok: d.startsWith('data:image/') }; }
+              };
+            }""")
+            page.click("button:has-text('شارك الصورة والنص')")
+            page.wait_for_function("window.__shared !== null", timeout=5000)
+            shared = page.evaluate("window.__shared")
+            check(shared["ok"] and shared["n"] == "icon-192.png" and shared["x"] == "منشور اختبار",
+                  "المشاركة داخل التطبيق تمر عبر الجسر بالصورة والنص")
             page.click("button:has-text('تم النشر')")
             check(page.inner_text("#queue-body .badge") == "منشور", "بعد التسجيل تصبح الحالة منشور")
             page.screenshot(path=os.path.join(SHOTS, "06_queue.png"), full_page=True)
