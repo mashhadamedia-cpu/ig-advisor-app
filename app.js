@@ -80,6 +80,7 @@
   function updatedLabel() {
     if (!state.data) return "";
     if (state.data.demo) return "بيانات تجريبية";
+    if (state.data.source === "manual") return "إدخال يدوي";
     const d = new Date(state.data.savedAt);
     return "آخر تحديث " + d.toLocaleTimeString("ar", { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
   }
@@ -236,6 +237,31 @@
     analyzeAndRender();
     showView("home");
     toast("تم تحميل بيانات تجريبية");
+  }
+
+  // تحليل المنشورات التي يُدخلها المستخدم يدويًا، دون رمز ودون اتصال بـ Meta
+  function onManual() {
+    const box = $("manual-errors");
+    const res = A.parseManualLines($("in-manual").value, state.settings.tz);
+    box.replaceChildren();
+    if (res.errors.length) {
+      box.hidden = false;
+      box.append(h("p", { text: `${res.errors.length} سطر يحتاج تصحيحًا:` }));
+      box.append(h("ul", null, res.errors.slice(0, 8).map((e) => h("li", { text: `السطر ${e.line}: ${e.msg}` }))));
+      toast("راجع الأسطر المذكورة أسفل الخانة");
+      return;
+    }
+    if (!res.pairs.length) {
+      box.hidden = true;
+      toast("أدخل منشورًا واحدًا على الأقل");
+      return;
+    }
+    box.hidden = true;
+    state.data = { savedAt: Date.now(), pairs: res.pairs, audience: {}, demo: false, source: "manual" };
+    writeJSON(KEY_DATA, state.data);
+    analyzeAndRender();
+    showView("home");
+    toast(`تم تحليل ${res.pairs.length} منشورًا`);
   }
 
   function analyzeAndRender() {
@@ -453,6 +479,7 @@
     $("btn-refresh").addEventListener("click", refresh);
     $("btn-save").addEventListener("click", onSave);
     $("btn-demo").addEventListener("click", loadDemo);
+    $("btn-manual").addEventListener("click", onManual);
     $("btn-notify").addEventListener("click", onNotify);
     $("btn-clear").addEventListener("click", onClear);
   }
@@ -479,7 +506,8 @@
     setInterval(updateNext, 30000);
 
     const stale = !state.data || Date.now() - state.data.savedAt > SIX_HOURS;
-    if (state.settings.userId && state.settings.token && stale && !(state.data && state.data.demo)) {
+    const keepLocal = state.data && (state.data.demo || state.data.source === "manual");
+    if (state.settings.userId && state.settings.token && stale && !keepLocal) {
       refresh();
     }
   }

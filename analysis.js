@@ -100,10 +100,13 @@
       shares: ins.shares || 0,
       skip,
       watch,
+      manual: !!ins.manual,
     };
   }
   // مقياس الانتشار: الريلز بالمشاهدات، والمنشورات بالوصول
+  // المنشورات المُدخلة يدويًا لا يظهر فيها الوصول، فنقيس الريلز بالمشاهدات والمنشورات بالإعجابات والتعليقات
   function perf(p) {
+    if (p.manual) return p.type === "REELS" ? p.views : p.likes + p.comments;
     return p.type === "REELS" ? (p.views || p.reach) : (p.reach || p.views);
   }
   function mediansFor(posts) {
@@ -386,10 +389,66 @@
     return lines.join("\r\n");
   }
 
+  // ---------- الإدخال اليدوي ----------
+  // كل سطر: التاريخ والوقت | النوع | الإعجابات | التعليقات | المشاهدات (إلزامية للريلز)
+  const TYPE_WORDS = {
+    "ريل": "REELS", "ريلز": "REELS", "reel": "REELS", "reels": "REELS",
+    "صورة": "FEED", "منشور": "FEED", "كاروسيل": "FEED", "photo": "FEED", "post": "FEED", "carousel": "FEED",
+  };
+  const MAX_MANUAL_LINES = 300;
+
+  function parseCount(s) {
+    const v = String(s == null ? "" : s).replace(/[,\s]/g, "");
+    return /^\d+$/.test(v) ? Number(v) : null;
+  }
+
+  // يحوّل النص المُدخل إلى أزواج بنفس شكل بيانات Graph API، ويُرجع أخطاء بأرقام أسطرها
+  function parseManualLines(text, tz) {
+    const pairs = [], errors = [];
+    const lines = String(text || "").split(/\r?\n/);
+    let rows = 0;
+    lines.forEach((raw, idx) => {
+      const line = raw.trim();
+      if (!line || line.startsWith("#")) return;
+      rows++;
+      const no = idx + 1;
+      const fail = (msg) => { errors.push({ line: no, msg }); };
+      if (rows > MAX_MANUAL_LINES) return fail(`الحد الأقصى ${MAX_MANUAL_LINES} سطرًا`);
+
+      const cells = line.split("|").map((s) => s.trim());
+      if (cells.length < 4) return fail("السطر يحتاج: التاريخ والوقت | النوع | الإعجابات | التعليقات");
+
+      const m = cells[0].match(/^(\d{4})-(\d{1,2})-(\d{1,2})\s+(\d{1,2}):(\d{2})$/);
+      if (!m) return fail("التاريخ والوقت يُكتبان هكذا: 2026-12-01 20:30");
+      const [y, mo, d, h, mi] = m.slice(1).map(Number);
+      if (mo < 1 || mo > 12 || d < 1 || d > 31 || h > 23 || mi > 59) return fail("التاريخ أو الوقت غير صحيح");
+      const ms = localToEpoch(y, mo, d, h, mi, tz);
+      const back = localParts(ms, tz);
+      if (back.year !== y || back.month !== mo || back.day !== d || back.hour !== h) return fail("هذا التاريخ غير موجود");
+
+      const kind = TYPE_WORDS[cells[1].toLowerCase()];
+      if (!kind) return fail("النوع يجب أن يكون: ريل أو صورة أو كاروسيل");
+
+      const likes = parseCount(cells[2]), comments = parseCount(cells[3]);
+      if (likes === null || comments === null) return fail("الإعجابات والتعليقات أرقام فقط");
+
+      const raw4 = cells[4] || "";
+      const views = raw4 ? parseCount(raw4) : null;
+      if (raw4 && views === null) return fail("المشاهدات أرقام فقط");
+      if (kind === "REELS" && views === null) return fail("الريلز يحتاج عدد المشاهدات في الخانة الخامسة");
+
+      pairs.push({
+        media: { id: "manual_" + no, media_product_type: kind, timestamp: new Date(ms).toISOString(), permalink: "" },
+        ins: { views: views || 0, likes, comments, reach: 0, saved: 0, shares: 0, manual: true },
+      });
+    });
+    return { pairs, errors, rows };
+  }
+
   const api = {
     C, WEEKDAYS_AR, median, mean, mulberry32, localParts, localToEpoch, parseTs,
     normalize, perf, hourScores, dayScores, peakLift, ownLiftThreshold, diagnose,
-    analyzeCore, analyzePairs, demoData, nextSlots, formatWhen, buildIcs,
+    analyzeCore, analyzePairs, demoData, nextSlots, formatWhen, buildIcs, parseManualLines,
   };
 
   if (typeof module !== "undefined" && module.exports) {

@@ -146,6 +146,43 @@ test("البيانات التجريبية: تحتوي منشورات وجمهو�
   assert.ok(audience[20] > audience[10]);
 });
 
+test("الإدخال اليدوي: ريل صحيح يُحوَّل إلى منشور بمشاهداته", () => {
+  const { pairs, errors } = A.parseManualLines("2026-12-01 20:30 | ريل | 320 | 12 | 4500", TZ);
+  assert.equal(errors.length, 0);
+  assert.equal(pairs.length, 1);
+  const p = A.normalize(pairs[0].media, pairs[0].ins, TZ);
+  assert.equal(p.type, "REELS");
+  assert.equal(p.ts.hour, 20);
+  assert.equal(A.perf(p), 4500);
+});
+
+test("الإدخال اليدوي: المنشور يُقاس بالإعجابات والتعليقات لأن الوصول غير متاح", () => {
+  const { pairs } = A.parseManualLines("2026-12-01 13:00 | صورة | 180 | 5", TZ);
+  const p = A.normalize(pairs[0].media, pairs[0].ins, TZ);
+  assert.equal(p.type, "FEED");
+  assert.equal(A.perf(p), 185);
+});
+
+test("الإدخال اليدوي: الأخطاء تُذكر بأرقام أسطرها", () => {
+  const text = [
+    "2026-12-01 20:30 | فيديو | 1 | 1",
+    "2026-02-31 10:00 | صورة | 1 | 1",
+    "كلام عشوائي",
+    "2026-12-01 20:30 | ريل | 5 | 5",
+  ].join("\n");
+  const { pairs, errors } = A.parseManualLines(text, TZ);
+  assert.equal(pairs.length, 0);
+  assert.deepEqual(errors.map((e) => e.line), [1, 2, 3, 4]);
+});
+
+test("الإدخال اليدوي: الفواصل في الأرقام والتعليقات والأسطر الفارغة مقبولة", () => {
+  const text = "# عنوان\n\n2026-12-01 20:30 | ريل | 1,200 | 30 | 9,000\n";
+  const { pairs, errors, rows } = A.parseManualLines(text, TZ);
+  assert.equal(errors.length, 0);
+  assert.equal(rows, 1);
+  assert.equal(A.perf(A.normalize(pairs[0].media, pairs[0].ins, TZ)), 9000);
+});
+
 test("اختبار التبديل: العتبة حتمية ولا تقل عن 1", () => {
   const hours = Array.from({ length: 60 }, (_, i) => i % 24);
   const ratios = hours.map(() => 1);

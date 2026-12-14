@@ -93,6 +93,25 @@ input {
   background: #fff; color: var(--text);
 }
 input:focus { outline: 2px solid var(--primary); border-color: transparent; }
+textarea {
+  display: block; width: 100%; margin-top: 4px; resize: vertical;
+  font: inherit; font-size: 16px; /* 16px يمنع التكبير التلقائي في iOS */
+  padding: 11px 12px; border: 1px solid var(--line); border-radius: 12px;
+  background: #fff; color: var(--text);
+}
+textarea:focus { outline: 2px solid var(--primary); border-color: transparent; }
+pre.example {
+  direction: ltr; text-align: left; white-space: pre; overflow-x: auto;
+  background: #f4f7f6; border-radius: 10px; padding: 10px; margin: 8px 0;
+  font-size: 13px; line-height: 1.6;
+}
+.errors {
+  background: #fef2f2; color: var(--danger);
+  border-radius: 12px; padding: 10px 12px; margin: 8px 0; font-size: 14px;
+}
+.errors p { margin: 0 0 4px; font-weight: 600; }
+.errors ul { margin: 0; padding-right: 18px; }
+.errors li { margin: 2px 0; }
 
 .tabbar {
   position: fixed; bottom: 0; right: 0; left: 0; z-index: 10;

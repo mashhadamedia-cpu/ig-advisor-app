@@ -139,7 +139,27 @@ def main():
                 ics = f.read()
             check("BEGIN:VCALENDAR" in ics and "BEGIN:VEVENT" in ics, "الملف صالح بصيغة التقويم")
 
-            print("6) أخطاء المتصفح")
+            print("6) الإدخال اليدوي")
+            page.click(".tab[data-view='settings']")
+            page.fill("#in-manual", "2026-12-01 20:30 | ريل | 320 | 12\n")  # ريل بلا مشاهدات
+            page.click("#btn-manual")
+            page.wait_for_selector("#manual-errors:not([hidden])", timeout=5000)
+            check(page.locator("#manual-errors li").count() == 1, "الخطأ يُذكر برقم السطر")
+            lines = []
+            for i in range(12):
+                day = (datetime.now(timezone.utc) - timedelta(days=3 * i + 1)).strftime("%Y-%m-%d")
+                hour = 19 if i % 3 else 9
+                kind = "ريل" if i % 2 == 0 else "صورة"
+                views = f" | {900 + i * 10}" if kind == "ريل" else ""
+                lines.append(f"{day} {hour:02d}:00 | {kind} | {40 + i} | {3 + i % 4}{views}")
+            page.fill("#in-manual", "\n".join(lines))
+            page.click("#btn-manual")
+            page.wait_for_selector("#view-home:not([hidden])", timeout=5000)
+            check(page.inner_text("#status") == "إدخال يدوي", "الحالة تُظهر: إدخال يدوي")
+            check("المنشورات المحللة: 12" in page.inner_text("#home-body"), "يحلل المنشورات الـ12")
+            page.screenshot(path=os.path.join(SHOTS, "05_manual.png"), full_page=True)
+
+            print("7) أخطاء المتصفح")
             real_errors = [e for e in errors if "favicon" not in e.lower() and "404" not in e]
             check(not real_errors, f"لا أخطاء في وحدة التحكم: {real_errors[:3]}")
             browser.close()

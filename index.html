@@ -60,6 +60,19 @@
       </section>
 
       <section class="card">
+        <h2>إدخال يدوي بدون رمز</h2>
+        <p class="muted">انسخ منشوراتك من Instagram، سطرًا لكل منشور، بهذا الشكل:</p>
+        <pre class="example">2026-12-01 20:30 | ريل | 320 | 12 | 4500
+2026-12-03 13:00 | صورة | 180 | 5</pre>
+        <p class="muted small">الخانات بالترتيب: التاريخ والوقت | النوع (ريل أو صورة أو كاروسيل) | الإعجابات | التعليقات | المشاهدات، وهي إلزامية للريلز فقط. الوقت بتوقيت المنطقة في الإعدادات. الوصول لا يظهر للزائر، لذلك تُقاس المنشورات بالإعجابات والتعليقات.</p>
+        <label>المنشورات
+          <textarea id="in-manual" rows="8" autocomplete="off"></textarea>
+        </label>
+        <div id="manual-errors" class="errors" hidden></div>
+        <button id="btn-manual" class="btn primary block">تحليل المنشورات المُدخلة</button>
+      </section>
+
+      <section class="card">
         <h2>أدوات</h2>
         <button id="btn-demo" class="btn ghost block">تجربة ببيانات وهمية</button>
         <button id="btn-notify" class="btn ghost block">تفعيل تنبيهات المتصفح</button>
