@@ -183,6 +183,29 @@ test("الإدخال اليدوي: الفواصل في الأرقام والتع
   assert.equal(A.perf(A.normalize(pairs[0].media, pairs[0].ins, TZ)), 9000);
 });
 
+test("الجدول: المنشور لا يستحق النشر إلا بعد الموافقة وحلول موعده", () => {
+  const now = 1000;
+  const base = { status: "pending", at: 500, approved: true };
+  assert.equal(A.isDue(base, now), true);
+  assert.equal(A.isDue({ ...base, approved: false }, now), false);
+  assert.equal(A.isDue({ ...base, status: "published" }, now), false);
+  assert.equal(A.isDue({ ...base, at: 2000 }, now), false);
+});
+
+test("الجدول: المستحق يُرتَّب بالأقدم أولًا", () => {
+  const posts = [
+    { id: "b", status: "pending", approved: true, at: 300 },
+    { id: "x", status: "pending", approved: false, at: 100 },
+    { id: "a", status: "pending", approved: true, at: 200 },
+  ];
+  assert.deepEqual(A.postsDue(posts, 1000).map((p) => p.id), ["a", "b"]);
+});
+
+test("التقويم: عنوان مخصص لتذكيرات المنشورات", () => {
+  const ics = A.buildIcs([A.localToEpoch(2026, 12, 15, 19, 0, TZ)], NOW, "موعد نشر منشور");
+  assert.match(ics, /SUMMARY:موعد نشر منشور/);
+});
+
 test("اختبار التبديل: العتبة حتمية ولا تقل عن 1", () => {
   const hours = Array.from({ length: 60 }, (_, i) => i % 24);
   const ratios = hours.map(() => 1);

@@ -32,6 +32,25 @@
       <div id="weak-body"></div>
     </section>
 
+    <section id="view-queue" class="view" hidden>
+      <section class="card">
+        <h2>منشور جديد</h2>
+        <p class="muted small">الصورة والنص يُحفظان على هذا الهاتف فقط. لا يُنشر شيء إلا بعد موافقتك، ثم تنشره بنفسك من Instagram.</p>
+        <label>الصورة
+          <input id="q-file" type="file" accept="image/*" />
+        </label>
+        <label>النص
+          <textarea id="q-text" rows="4"></textarea>
+        </label>
+        <label>موعد النشر (بتوقيت المنطقة في الإعدادات)
+          <input id="q-when" type="datetime-local" />
+        </label>
+        <button id="btn-q-add" class="btn primary block">أضف إلى الجدول</button>
+      </section>
+      <div id="queue-body"></div>
+      <button id="btn-q-ics" class="btn ghost block">أضف مواعيد الجدول إلى التقويم</button>
+    </section>
+
     <section id="view-settings" class="view" hidden>
       <section class="card">
         <h2>الحساب</h2>
@@ -89,6 +108,7 @@
   <nav class="tabbar" aria-label="التنقل">
     <button class="tab" data-view="home">الرئيسية</button>
     <button class="tab" data-view="weak">الضعيفة</button>
+    <button class="tab" data-view="queue">الجدول</button>
     <button class="tab" data-view="settings">الإعدادات</button>
   </nav>
 

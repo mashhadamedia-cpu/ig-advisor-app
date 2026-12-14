@@ -12,6 +12,7 @@
   const REELS_METRICS = FEED_METRICS.concat(["reels_skip_rate", "ig_reels_avg_watch_time"]);
   const KEY_SETTINGS = "igadv.settings";
   const KEY_DATA = "igadv.data";
+  const KEY_QUEUE = "igadv.queue";
   const SIX_HOURS = 6 * 3600 * 1000;
   const $ = (id) => document.getElementById(id);
 
@@ -30,6 +31,8 @@
     nextSlot: null,
     alerted: new Set(),
     view: "home",
+    queue: readJSON(KEY_QUEUE) || [],
+    notifiedPosts: new Set(),
   };
 
   // ---------- بناء عناصر DOM بأمان ----------
@@ -471,6 +474,194 @@
     location.reload();
   }
 
+  // ---------- جدول المنشورات (على الهاتف فقط) ----------
+  // الصور في IndexedDB لأنها أكبر من حد التخزين المحلي، وبيانات المنشورات في localStorage
+  const DB_NAME = "igadv", IMG_STORE = "images";
+
+  function idbOpen() {
+    return new Promise((resolve, reject) => {
+      const req = indexedDB.open(DB_NAME, 1);
+      req.onupgradeneeded = () => req.result.createObjectStore(IMG_STORE);
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+  }
+  async function idbRun(mode, action) {
+    const db = await idbOpen();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(IMG_STORE, mode);
+      const req = action(tx.objectStore(IMG_STORE));
+      tx.oncomplete = () => { db.close(); resolve(req.result); };
+      tx.onerror = () => { db.close(); reject(tx.error); };
+      tx.onabort = () => { db.close(); reject(tx.error); };
+    });
+  }
+  const saveImage = (id, blob) => idbRun("readwrite", (s) => s.put(blob, id));
+  const loadImage = (id) => idbRun("readonly", (s) => s.get(id));
+  const removeImage = (id) => idbRun("readwrite", (s) => s.delete(id));
+
+  function saveQueue() {
+    writeJSON(KEY_QUEUE, state.queue);
+  }
+
+  function showBanner(text) {
+    const banner = $("alert-banner");
+    banner.textContent = text;
+    banner.hidden = false;
+    setTimeout(() => { banner.hidden = true; }, 15000);
+  }
+
+  function queueStatus(p, now) {
+    if (p.status === "published") return "منشور";
+    if (!p.approved) return "بانتظار موافقتك";
+    return now >= p.at ? "جاهز للنشر" : "معتمد، ينتظر موعده";
+  }
+
+  function renderQueue() {
+    const box = $("queue-body");
+    box.replaceChildren();
+    const now = Date.now();
+    const tz = state.settings.tz;
+    const items = state.queue.slice().sort((a, b) => a.at - b.at);
+    if (!items.length) {
+      box.append(card(h("p", { class: "muted", text: "لا توجد منشورات في الجدول بعد." })));
+      return;
+    }
+    items.forEach((p) => box.append(queueCard(p, now, tz)));
+  }
+
+  function queueCard(p, now, tz) {
+    const actions = [];
+    if (p.status === "pending") {
+      actions.push(p.approved
+        ? h("button", { class: "btn ghost", onclick: () => approvePost(p.id, false), text: "إلغاء الموافقة" })
+        : h("button", { class: "btn primary", onclick: () => approvePost(p.id, true), text: "موافقة على النشر" }));
+      if (A.isDue(p, now)) {
+        actions.push(h("button", { class: "btn primary", onclick: () => sharePost(p), text: "شارك الصورة والنص" }));
+        actions.push(h("button", { class: "btn ghost", onclick: () => markPublished(p.id), text: "تم النشر" }));
+      }
+    }
+    actions.push(h("button", { class: "btn danger", onclick: () => deletePost(p.id), text: "حذف" }));
+    return card(
+      h("div", { class: "row" },
+        h("span", { class: "badge", text: queueStatus(p, now) }),
+        h("span", { class: "muted", text: A.formatWhen(p.at, tz) })
+      ),
+      p.text ? h("p", { text: p.text }) : null,
+      h("div", { class: "qactions" }, actions)
+    );
+  }
+
+  async function onQueueAdd() {
+    const file = $("q-file").files[0];
+    const text = $("q-text").value.trim();
+    const when = $("q-when").value;
+    if (!file) return toast("اختر صورة للمنشور");
+    if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(when)) return toast("حدد موعد النشر");
+    const [datePart, timePart] = when.split("T");
+    const [y, mo, d] = datePart.split("-").map(Number);
+    const [hh, mi] = timePart.split(":").map(Number);
+    const at = A.localToEpoch(y, mo, d, hh, mi, state.settings.tz);
+    const id = "p" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+    try {
+      await saveImage(id, file);
+    } catch (e) {
+      return toast("تعذّر حفظ الصورة على هذا الهاتف");
+    }
+    state.queue.push({
+      id, text, at, approved: false, status: "pending",
+      imageName: file.name || "post.jpg", imageType: file.type || "image/jpeg", created: Date.now(),
+    });
+    saveQueue();
+    $("q-file").value = "";
+    $("q-text").value = "";
+    $("q-when").value = "";
+    renderQueue();
+    toast("أُضيف المنشور. وافق عليه ليصلك التنبيه في موعده");
+  }
+
+  function approvePost(id, value) {
+    const p = state.queue.find((x) => x.id === id);
+    if (!p) return;
+    p.approved = value;
+    saveQueue();
+    renderQueue();
+    checkDue();
+  }
+
+  function markPublished(id) {
+    const p = state.queue.find((x) => x.id === id);
+    if (!p) return;
+    p.status = "published";
+    p.publishedAt = Date.now();
+    saveQueue();
+    renderQueue();
+    toast("تم تسجيل النشر");
+  }
+
+  async function deletePost(id) {
+    if (!confirm("حذف هذا المنشور وصورته من هذا الهاتف؟")) return;
+    state.queue = state.queue.filter((x) => x.id !== id);
+    saveQueue();
+    try { await removeImage(id); } catch (e) { /* الصورة غير موجودة أصلًا */ }
+    renderQueue();
+  }
+
+  // المشاركة تفتح نافذة الهاتف، فتختار Instagram ثم تنشر بنفسك
+  async function sharePost(p) {
+    let blob = null;
+    try { blob = await loadImage(p.id); } catch (e) { blob = null; }
+    if (!blob) return toast("الصورة غير موجودة على هذا الهاتف");
+    const file = new File([blob], p.imageName || "post.jpg", { type: p.imageType || blob.type || "image/jpeg" });
+    if (p.text && navigator.clipboard) {
+      try { await navigator.clipboard.writeText(p.text); } catch (e) { /* النسخ غير متاح */ }
+    }
+    if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
+      toast("نُسخ النص. اختر Instagram من نافذة المشاركة");
+      try { await navigator.share({ files: [file] }); } catch (e) { /* أُغلقت النافذة */ }
+      return;
+    }
+    const url = URL.createObjectURL(blob);
+    const a = h("a", { href: url, download: file.name });
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+    toast("نُسخ النص. احفظ الصورة من التنزيلات، ثم افتح Instagram وانشرها");
+  }
+
+  // تنبيه داخل التطبيق عند حلول موعد منشور معتمد، مرة واحدة لكل منشور
+  function checkDue() {
+    const now = Date.now();
+    const fresh = A.postsDue(state.queue, now).filter((p) => !state.notifiedPosts.has(p.id));
+    if (!fresh.length) return;
+    fresh.forEach((p) => state.notifiedPosts.add(p.id));
+    const text = `حان موعد نشر منشور: ${A.formatWhen(fresh[0].at, state.settings.tz)}`;
+    showBanner(text);
+    if ("Notification" in window && Notification.permission === "granted") {
+      new Notification("مستشار النشر", { body: text });
+    }
+    if (navigator.vibrate) navigator.vibrate(200);
+    renderQueue();
+  }
+
+  function exportQueueIcs() {
+    const now = Date.now();
+    const slots = state.queue
+      .filter((p) => p.status === "pending" && p.approved && p.at > now)
+      .map((p) => p.at)
+      .sort((a, b) => a - b);
+    if (!slots.length) return toast("لا توجد منشورات معتمدة بمواعيد قادمة");
+    const blob = new Blob([A.buildIcs(slots, now, "موعد نشر منشور على إنستغرام")], { type: "text/calendar;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = h("a", { href: url, download: "queue-posts.ics" });
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+    toast(`تم تجهيز ${slots.length} تذكيرًا`);
+  }
+
   // ---------- التهيئة ----------
   function bind() {
     document.querySelectorAll(".tab").forEach((t) => {
@@ -480,6 +671,8 @@
     $("btn-save").addEventListener("click", onSave);
     $("btn-demo").addEventListener("click", loadDemo);
     $("btn-manual").addEventListener("click", onManual);
+    $("btn-q-add").addEventListener("click", onQueueAdd);
+    $("btn-q-ics").addEventListener("click", exportQueueIcs);
     $("btn-notify").addEventListener("click", onNotify);
     $("btn-clear").addEventListener("click", onClear);
   }
@@ -495,6 +688,9 @@
     fillSettingsForm();
     registerSW();
     analyzeAndRender();
+    renderQueue();
+    checkDue();
+    setInterval(checkDue, 30000);
 
     if (!state.data && !state.settings.userId) {
       showView("settings");

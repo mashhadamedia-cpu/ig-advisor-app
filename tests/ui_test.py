@@ -159,7 +159,24 @@ def main():
             check("المنشورات المحللة: 12" in page.inner_text("#home-body"), "يحلل المنشورات الـ12")
             page.screenshot(path=os.path.join(SHOTS, "05_manual.png"), full_page=True)
 
-            print("7) أخطاء المتصفح")
+            print("7) جدول المنشورات")
+            page.click(".tab[data-view='queue']")
+            page.set_input_files("#q-file", os.path.join(APP, "icon-192.png"))
+            page.fill("#q-text", "منشور اختبار")
+            page.fill("#q-when", "2026-12-01T20:30")  # موعد ماضٍ ليصبح مستحقًا بعد الموافقة
+            page.click("#btn-q-add")
+            page.wait_for_selector("#queue-body .badge", timeout=5000)
+            check(page.inner_text("#queue-body .badge") == "بانتظار موافقتك", "المنشور يُضاف بانتظار الموافقة")
+            page.click("button:has-text('موافقة على النشر')")
+            page.wait_for_selector("#alert-banner:not([hidden])", timeout=5000)
+            check(page.inner_text("#queue-body .badge") == "جاهز للنشر", "بعد الموافقة يصبح جاهزًا للنشر")
+            check("حان موعد نشر" in page.inner_text("#alert-banner"), "يظهر تنبيه الموعد")
+            check(page.locator("button:has-text('شارك الصورة والنص')").count() == 1, "زر المشاركة يظهر للمنشور الجاهز")
+            page.click("button:has-text('تم النشر')")
+            check(page.inner_text("#queue-body .badge") == "منشور", "بعد التسجيل تصبح الحالة منشور")
+            page.screenshot(path=os.path.join(SHOTS, "06_queue.png"), full_page=True)
+
+            print("8) أخطاء المتصفح")
             real_errors = [e for e in errors if "favicon" not in e.lower() and "404" not in e]
             check(not real_errors, f"لا أخطاء في وحدة التحكم: {real_errors[:3]}")
             browser.close()

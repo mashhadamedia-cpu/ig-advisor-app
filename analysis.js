@@ -366,7 +366,7 @@
   }
 
   // ملف تقويم (ICS) فيه تذكيرات قبل كل وقت مقترح بعشر دقائق
-  function buildIcs(slots, nowMs) {
+  function buildIcs(slots, nowMs, summary) {
     const fmt = (ms) => new Date(ms).toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
     const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//IG Post Advisor//AR", "CALSCALE:GREGORIAN"];
     for (const ms of slots) {
@@ -376,7 +376,7 @@
         `DTSTAMP:${fmt(nowMs)}`,
         `DTSTART:${fmt(ms)}`,
         `DTEND:${fmt(ms + 30 * 60000)}`,
-        "SUMMARY:وقت نشر مقترح على إنستغرام",
+        `SUMMARY:${summary || "وقت نشر مقترح على إنستغرام"}`,
         "BEGIN:VALARM",
         "ACTION:DISPLAY",
         "DESCRIPTION:تذكير بالنشر",
@@ -445,10 +445,20 @@
     return { pairs, errors, rows };
   }
 
+  // ---------- جدول المنشورات ----------
+  // المنشور مستحق إذا وافقت عليه، ولم يُنشر بعد، وحان موعده
+  function isDue(post, nowMs) {
+    return !!post && post.approved === true && post.status === "pending" && post.at <= nowMs;
+  }
+  function postsDue(posts, nowMs) {
+    return posts.filter((p) => isDue(p, nowMs)).sort((a, b) => a.at - b.at);
+  }
+
   const api = {
     C, WEEKDAYS_AR, median, mean, mulberry32, localParts, localToEpoch, parseTs,
     normalize, perf, hourScores, dayScores, peakLift, ownLiftThreshold, diagnose,
     analyzeCore, analyzePairs, demoData, nextSlots, formatWhen, buildIcs, parseManualLines,
+    isDue, postsDue,
   };
 
   if (typeof module !== "undefined" && module.exports) {

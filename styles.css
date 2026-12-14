@@ -100,6 +100,10 @@ textarea {
   background: #fff; color: var(--text);
 }
 textarea:focus { outline: 2px solid var(--primary); border-color: transparent; }
+input[type="file"] { padding: 9px; background: #fff; }
+input[type="datetime-local"] { min-height: 46px; }
+.qactions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+.qactions .btn { margin-top: 4px; flex: 1 1 auto; }
 pre.example {
   direction: ltr; text-align: left; white-space: pre; overflow-x: auto;
   background: #f4f7f6; border-radius: 10px; padding: 10px; margin: 8px 0;
