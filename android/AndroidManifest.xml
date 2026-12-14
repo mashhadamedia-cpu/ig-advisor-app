@@ -4,7 +4,8 @@
     android:versionCode="1"
     android:versionName="1.0.0">
 
-    <uses-sdk android:minSdkVersion="21" android:targetSdkVersion="23" />
+    <!-- أندرويد 15 وما بعده يرفض تثبيت التطبيقات التي تستهدف أقل من 24 -->
+    <uses-sdk android:minSdkVersion="21" android:targetSdkVersion="24" />
 
     <uses-permission android:name="android.permission.INTERNET" />
 
